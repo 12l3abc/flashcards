@@ -74,6 +74,11 @@
             <button class="btn btn-ghost-danger" type="button" data-grade="again">忘了 · 明天再见</button>
             <button class="btn btn-primary" type="button" data-grade="good">记得 · 间隔加倍</button>
           </div>
+
+          <div class="assoc" id="assoc" hidden>
+            <div class="assoc-line" id="assoc-words"></div>
+            <div class="assoc-line" id="assoc-cards"></div>
+          </div>
         </div>
 
         <div class="round-end" id="round-end" hidden>
@@ -127,11 +132,57 @@
         <h1 class="page-title">全部卡片</h1>
 
         <div class="toolbar">
-          <input id="search" type="search" placeholder="搜正面或背面" aria-label="搜索卡片">
+          <div class="toolbar-row">
+            <input id="search" type="search" placeholder="搜正面或背面" aria-label="搜索卡片">
+            <button class="btn btn-ghost btn-sm" type="button" id="btn-open-import">导入 JSON</button>
+          </div>
           <div class="chips" id="tag-chips" role="group" aria-label="按标签筛选"></div>
         </div>
 
+        <div class="importer" id="importer" hidden>
+          <div class="importer-head">
+            <h2>批量导入</h2>
+            <button class="link-btn" type="button" id="btn-close-import">收起</button>
+          </div>
+          <p class="hint">这个网页自己不连模型。把下面这段提示词发给你平时用的 AI（网页版 DeepSeek / ChatGPT 都行），拿到 JSON 再粘回下面的框里。</p>
+          <div class="prompt-box">
+            <pre id="prompt-template">你是我的复习卡制作助手。把下面这段笔记拆成问答卡片，只输出严格的 JSON 数组，不要任何解释文字。
+
+最重要的一条：逐条拆，不要总结。
+- 一个知识点一张卡，宁可多不可少；笔记里出现的每个概念、定义、步骤、对比、易错点都要各有一张卡
+- 禁止把多个知识点合并成一张卡，禁止只给几张总结性的卡
+- 笔记里没有的内容不要编，缺例子就留空
+
+每张卡片三个字段：
+- front：问题，一句话，具体到能考住自己（不超过 60 字）
+- back：答案，两三句以内，用我自己看得懂的说法（不超过 180 字）
+- tag：一个短标签，例如 提示词 / RAG / 微调
+
+做法：先在心里列一遍知识点清单，再逐个出卡；最后自查一遍，还有哪个知识点没被覆盖。
+
+格式示例：[{"front":"...","back":"...","tag":"..."}]
+
+我的笔记：
+（把笔记贴在这里。超过 1000 字就分几段发，一次一段）</pre>
+            <button class="btn btn-ghost btn-sm" type="button" id="btn-copy-prompt">复制提示词</button>
+          </div>
+          <textarea id="import-text" rows="6" placeholder='[{"front":"RAG 里的 chunk 是什么","back":"把长文档切成的小片段，检索的基本单位","tag":"RAG"}]'></textarea>
+          <div class="importer-foot">
+            <span class="hint" id="import-hint">长笔记按 1000 字分几段，一段一段拆，避免模型偷懒只给总结。支持纯数组、{"cards":[...]}、带 ```json 围栏的文本</span>
+            <div class="actions">
+              <button class="btn btn-ghost btn-sm" type="button" id="btn-preview">预览</button>
+              <button class="btn btn-primary btn-sm" type="button" id="btn-import" disabled>确认导入</button>
+            </div>
+          </div>
+          <div class="import-report" id="import-report" hidden></div>
+        </div>
+
         <ul class="card-list" id="card-list"></ul>
+
+        <div class="data-bar" id="data-bar" hidden>
+          <button class="link-btn" type="button" id="btn-export">导出 JSON 备份</button>
+          <button class="link-btn link-danger" type="button" id="btn-clear">清空全部卡片</button>
+        </div>
 
         <div class="empty" id="all-empty" hidden>
           <p class="empty-kicker">还是空的</p>
