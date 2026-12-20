@@ -12,7 +12,7 @@
 可选：如果你更习惯用地址访问，也可以在项目目录起一个静态服务：
 
 ```bash
-cd /d/workzhijie/flashcards
+cd 项目目录
 python -m http.server 8010   # 端口随意，8000 可能被别的程序占用
 ```
 
