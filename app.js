@@ -10,6 +10,7 @@
   var LADDER = [1, 2, 4, 7, 15, 30];   // 「记得」的间隔阶梯（天）
   var BATCH = 5;                        // 每轮最多复习几张
   var MAX_LEN = 500;                    // 正反面最大字数
+  var MAX_FILE_BYTES = 5 * 1024 * 1024; // 导入文件上限 5 MB，避免大文件卡住页面
   var DEFAULT_TAG = '未分类';
 
   var state = {
@@ -53,6 +54,16 @@
   }
 
   function shortDate(s) { return s.slice(5).replace('-', ' / '); }
+
+  /* 校验 YYYY-MM-DD，并且是真实存在的日期（防止 2026-99-99 混入） */
+  function isDateStr(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    var p = s.split('-');
+    var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    return d.getFullYear() === Number(p[0])
+      && d.getMonth() + 1 === Number(p[1])
+      && d.getDate() === Number(p[2]);
+  }
 
   /* ========== 存储 ========== */
 
@@ -128,17 +139,22 @@
 
   function newCard(front, back, tag, extra) {
     var ex = extra || {};
+    // 导入自己导出的备份时，保留排期字段；AI 新生成的卡没有这些字段就用默认值
+    var interval = (typeof ex.interval === 'number' && isFinite(ex.interval) && ex.interval >= 1)
+      ? Math.min(Math.round(ex.interval), 3650) : 1;
+    var reps = (typeof ex.reps === 'number' && isFinite(ex.reps) && ex.reps >= 0)
+      ? Math.min(Math.round(ex.reps), 999) : 0;
     return {
       id: makeId(),
       front: front,
       back: back,
       tag: tag || DEFAULT_TAG,
-      source: typeof ex.source === 'string' ? ex.source.slice(0, 60) : '',
+      source: typeof ex.source === 'string' ? ex.source.trim().slice(0, 60) : '',
       related: Array.isArray(ex.related) ? ex.related.slice(0, 4) : [],
-      createdAt: todayStr(),
-      due: todayStr(),
-      interval: 1,
-      reps: 0
+      createdAt: isDateStr(ex.createdAt) ? ex.createdAt : todayStr(),
+      due: isDateStr(ex.due) ? ex.due : todayStr(),
+      interval: interval,
+      reps: reps
     };
   }
 
@@ -236,7 +252,8 @@
     if (empty) return;
 
     if (finished) {
-      $('round-summary').textContent = '记得 ' + state.roundGood + ' 张，忘了 ' + state.roundAgain + ' 张';
+      $('round-summary').textContent = '这轮 ' + q.length + ' 张，记得 '
+        + state.roundGood + ' 张，忘了 ' + state.roundAgain + ' 张';
       $('round-note').textContent = state.roundAgain > 0
         ? '忘掉的那几张，明天会自己回来。'
         : '这一轮全记得，明天见。';
@@ -380,8 +397,11 @@
     var f = $('f-front').value.trim();
     var b = $('f-back').value.trim();
     var ok = !!(f && b);
+    var atLimit = $('f-front').value.length >= MAX_LEN || $('f-back').value.length >= MAX_LEN;
     $('btn-save').disabled = !ok;
-    $('form-hint').textContent = ok ? '可以保存了' : '正反面都写完才能保存';
+    $('form-hint').textContent = atLimit
+      ? '已到 ' + MAX_LEN + ' 字上限，超出部分会被截断'
+      : (ok ? '可以保存了' : '正反面都写完才能保存');
   }
 
   function onAddSubmit(e) {
@@ -615,8 +635,8 @@
   /* ========== 导入 ========== */
 
   function stripFence(text) {
-    // 去掉 ```json ... ``` 这类代码围栏
-    return text.trim().replace(/^```[a-zA-Z]*\s*/, '').replace(/```\s*$/, '').trim();
+    // 去掉 BOM 和 ```json ... ``` 这类代码围栏
+    return text.trim().replace(/^\uFEFF/, '').replace(/^```[a-zA-Z]*\s*/, '').replace(/```\s*$/, '').trim();
   }
 
   /* 解析粘贴进来的文本，返回 { total, ok: [{front, back, tag}], bad: [{index, reason}] }
@@ -674,7 +694,17 @@
           if (typeof w === 'string' && w.trim() && rel.length < 4) rel.push(w.trim().slice(0, 20));
         });
       }
-      ok.push({ front: f.slice(0, MAX_LEN), back: b.slice(0, MAX_LEN), tag: t, related: rel });
+      ok.push({
+        front: f.slice(0, MAX_LEN),
+        back: b.slice(0, MAX_LEN),
+        tag: t,
+        related: rel,
+        source: typeof item.source === 'string' ? item.source.trim().slice(0, 60) : '',
+        createdAt: isDateStr(item.createdAt) ? item.createdAt : '',
+        due: isDateStr(item.due) ? item.due : '',
+        interval: typeof item.interval === 'number' ? item.interval : null,
+        reps: typeof item.reps === 'number' ? item.reps : null
+      });
     });
 
     return { total: arr.length, ok: ok, bad: bad };
@@ -721,18 +751,55 @@
     renderImportReport(res, false);
   }
 
+  /* 从本地 .json 文件读取内容，只填入输入框；仍由用户点「预览」检查后再导入 */
+  function onImportFile(e) {
+    var input = e.target;
+    var file = input.files && input.files[0];
+    input.value = '';                    // 允许再次选择同一个文件
+    if (!file) return;
+
+    if (file.size > MAX_FILE_BYTES) {
+      toast('文件超过 5 MB，请拆分后再导入');
+      return;
+    }
+    if (typeof FileReader === 'undefined') {
+      toast('当前浏览器不支持读取本地文件');
+      return;
+    }
+
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result || '').replace(/^\uFEFF/, '');
+      $('import-text').value = text;
+      state.importResult = null;
+      $('btn-import').disabled = true;
+      $('import-report').hidden = true;
+      $('import-file-hint').textContent = '已读取 ' + file.name + '，点「预览」检查后再导入';
+      toast('已读取 ' + file.name);
+    };
+    reader.onerror = function () {
+      toast('读取文件失败，请换一个文件');
+    };
+    try {
+      reader.readAsText(file, 'utf-8');
+    } catch (err) {
+      toast('读取文件失败，请换一个文件');
+    }
+  }
+
   function onImport() {
     var res = state.importResult || parseImport($('import-text').value);
     if (!res.ok.length) return;
 
     res.ok.forEach(function (item) {
-      state.cards.unshift(newCard(item.front, item.back, item.tag));
+      state.cards.unshift(newCard(item.front, item.back, item.tag, item));
     });
     persist();
 
     state.importResult = null;
     $('import-text').value = '';
     $('btn-import').disabled = true;
+    $('import-file-hint').textContent = '也可以选一个 .json 文件，内容会填到上面的框里';
     renderImportReport(res, true);
     renderAll();
     renderToday();
@@ -763,7 +830,7 @@
 
   function exportJson() {
     if (!state.cards.length) { toast('还没有卡片可导出'); return; }
-    var data = JSON.stringify({ version: 1, cards: state.cards }, null, 2);
+    var data = JSON.stringify({ version: 2, cards: state.cards }, null, 2);
     var blob = new Blob([data], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -873,6 +940,20 @@
     $('btn-preview').addEventListener('click', onPreview);
     $('btn-import').addEventListener('click', onImport);
 
+    // 从本地文件读取 JSON（读入输入框后仍需预览 + 确认）
+    $('btn-import-file').addEventListener('click', function () {
+      $('import-file').click();
+    });
+    $('import-file').addEventListener('change', onImportFile);
+
+    // 预览后如果又改了粘贴内容，旧预览结果作废，必须重新预览
+    $('import-text').addEventListener('input', function () {
+      state.importResult = null;
+      $('btn-import').disabled = true;
+      $('import-report').hidden = true;
+      $('import-file-hint').textContent = '也可以选一个 .json 文件，内容会填到上面的框里';
+    });
+
     // 导出 / 清空
     $('btn-export').addEventListener('click', exportJson);
     $('btn-clear').addEventListener('click', clearAll);
@@ -883,6 +964,7 @@
       if (!s) return;
       var kw = s.getAttribute('data-search');
       state.keyword = kw;
+      state.activeTags = [];             // 清掉标签筛选，确保跳过去能搜到目标卡
       $('search').value = kw;
       showView('all');
     });

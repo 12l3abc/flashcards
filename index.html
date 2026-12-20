@@ -167,6 +167,11 @@
             <button class="btn btn-ghost btn-sm" type="button" id="btn-copy-prompt">复制提示词</button>
           </div>
           <textarea id="import-text" rows="6" placeholder='[{"front":"RAG 里的 chunk 是什么","back":"把长文档切成的小片段，检索的基本单位","tag":"RAG"}]'></textarea>
+          <div class="import-file-row">
+            <button class="btn btn-ghost btn-sm" type="button" id="btn-import-file">从文件读取 JSON</button>
+            <span class="hint" id="import-file-hint">也可以选一个 .json 文件，内容会填到上面的框里</span>
+            <input id="import-file" type="file" accept=".json,application/json" hidden>
+          </div>
           <div class="importer-foot">
             <span class="hint" id="import-hint">长笔记按 1000 字分几段，一段一段拆，避免模型偷懒只给总结。支持纯数组、{"cards":[...]}、带 ```json 围栏的文本</span>
             <div class="actions">

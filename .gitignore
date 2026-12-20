@@ -1,4 +1,6 @@
 Thumbs.db
 .vscode/
+.claude/
 *.log
 flashcards-*.json
+cards-*.json

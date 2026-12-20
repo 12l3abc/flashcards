@@ -6,7 +6,7 @@
   --card: #FFFDF8;
   --ink: #1E1B15;
   --ink-2: #635B4B;
-  --ink-3: #9A9080;
+  --ink-3: #6F6656;
   --line: #DFD6C4;
   --accent: #1E4B3B;
   --accent-ink: #F2F7F3;
@@ -316,7 +316,7 @@ input[type="search"] {
 }
 
 textarea::placeholder,
-input::placeholder { color: #B3A98F; }
+input::placeholder { color: #7E7462; }
 
 textarea:focus,
 input:focus {
@@ -482,6 +482,13 @@ input:focus {
   color: var(--ink-2);
 }
 
+.import-file-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
 .importer-foot {
   display: flex;
   align-items: center;
@@ -530,6 +537,12 @@ input:focus {
 @media (max-width: 600px) {
   .shell { padding: 0 16px 48px; }
   .stage { padding-top: 32px; }
+  /* 窄屏下所有可点按钮的触控高度不低于 44px */
+  .brand, .nav-btn, .chip, .link-btn, .assoc-card {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
   .topbar { flex-wrap: wrap; gap: 10px; padding: 14px 0; }
   .nav-btn { padding: 8px 12px; font-size: 13px; }
   .display { font-size: 32px; }
@@ -549,6 +562,8 @@ input:focus {
   .toolbar-row input { flex: 1 1 100%; }
   .toolbar-row .btn { width: 100%; }
   .importer { padding: 16px; }
+  .import-file-row { flex-direction: column; align-items: stretch; }
+  .import-file-row .btn { width: 100%; }
   .importer-foot { flex-direction: column; align-items: stretch; }
   .importer-foot .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .data-bar { flex-direction: column; gap: 12px; align-items: flex-start; }
